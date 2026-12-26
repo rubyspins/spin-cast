@@ -13,7 +13,7 @@ SECRET = ENV.fetch("SESSION_SECRET") # 32 bytes or more: openssl rand -hex 32
 DB_PATH = ENV.fetch("DB_PATH", "build/turbo_example.sqlite3")
 POLL_INTERVAL = ENV.fetch("POLL_INTERVAL", "0.05").to_f
 
-boot_db = Spinoff.sqlite(DB_PATH)
+boot_db = Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(boot_db)
 boot_db.create_table?(:items) do |t|
   t.primary_key :id
@@ -35,7 +35,7 @@ class TurboItemsApp < Road
   end
 
   get "/" do
-    db = Spinoff.sqlite(DB_PATH, readonly: true)
+    db = Spinoff.sqlite(DB_PATH, readonly: true, busy_timeout: 5000)
     rows = begin
       db[:items].order(:id).all
     ensure
@@ -60,5 +60,5 @@ class TurboItemsApp < Road
 end
 
 server = Road::Server.from_env(TurboItemsApp.handler)
-SpinCast.listen(server, interval: POLL_INTERVAL) { Spinoff.sqlite(DB_PATH) }
+SpinCast.listen(server, interval: POLL_INTERVAL) { Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000) }
 server.run

@@ -41,7 +41,7 @@ FileUtils.mkdir_p(File.join(ROOT, "build"))
 sqlite_path = File.join(ROOT, "build/bench-#{Process.pid}.sqlite3")
 FileUtils.rm_f([sqlite_path, "#{sqlite_path}-wal", "#{sqlite_path}-shm"])
 
-sq = Spinoff.sqlite(sqlite_path, busy_timeout: 5000)
+sq = Spinoff.sqlite(sqlite_path, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(sq)
 sq.create_table?(:busy_work) do |t|
   t.primary_key :id
@@ -97,7 +97,7 @@ puts "  SQLite inside existing tx (extra row) : #{stats_us(sq_in_tx)}"
 writer_script = File.join(ROOT, "build/busy_writer.rb")
 File.write(writer_script, <<~RUBY)
   require "spinoff"
-  db = Spinoff.sqlite(ENV.fetch("DB_PATH"), busy_timeout: 5000)
+  db = Spinoff.sqlite(ENV.fetch("DB_PATH"), journal_mode: "wal", busy_timeout: 5000)
   stop = false
   Signal.trap("TERM") { stop = true }
   n = 0
@@ -126,6 +126,7 @@ sleep 0.15 # let busy writer ramp up
 
 busy_errors = 0
 sq_busy = []
+sq_refused = []
 300.times do
   t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond)
   begin
@@ -133,6 +134,7 @@ sq_busy = []
     sq_busy << (Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond) - t0)
   rescue Spinoff::DatabaseBusy
     busy_errors += 1
+    sq_refused << (Process.clock_gettime(Process::CLOCK_MONOTONIC, :nanosecond) - t0)
   end
 end
 
@@ -140,7 +142,8 @@ Process.kill("TERM", writer_pid)
 Process.wait(writer_pid)
 writer_summary = wr_out_r.read.strip
 wr_out_r.close
-puts "  SQLite under busy other-proc writer   : #{stats_us(sq_busy)} (busy_errors=#{busy_errors}, #{writer_summary})"
+refused_str = sq_refused.empty? ? "" : " refused_times=[#{stats_us(sq_refused)}]"
+puts "  SQLite under busy other-proc writer   : #{stats_us(sq_busy)} (busy_errors=#{busy_errors}#{refused_str}, #{writer_summary})"
 
 # PostgreSQL standalone
 50.times { SpinCast.broadcast(pg, "room", payload) }

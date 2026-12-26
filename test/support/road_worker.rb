@@ -4,7 +4,7 @@ require "spinoff"
 require "spin_cast"
 
 DB_PATH = ENV.fetch("DB_PATH")
-db = Spinoff.sqlite(DB_PATH)
+db = Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(db)
 
 # Send normal messages, a 60 KB UTF-8 message, and an SSE message with event + id

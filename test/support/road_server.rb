@@ -7,7 +7,7 @@ require "spin_cast"
 DB_PATH = ENV.fetch("DB_PATH")
 POLL_INTERVAL = ENV.fetch("POLL_INTERVAL", "0.05").to_f
 
-boot_db = Spinoff.sqlite(DB_PATH)
+boot_db = Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(boot_db)
 boot_db.close
 
@@ -40,5 +40,5 @@ class MultiApp < Road
 end
 
 server = Road::Server.from_env(MultiApp.handler)
-SpinCast.listen(server, interval: POLL_INTERVAL) { Spinoff.sqlite(DB_PATH) }
+SpinCast.listen(server, interval: POLL_INTERVAL) { Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000) }
 server.run

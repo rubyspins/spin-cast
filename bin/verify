@@ -517,6 +517,11 @@ road_out, = run_cmd(["ruby", "-Ilib", "test/checks/road_multiprocess.rb"],
 road_out.each_line { |l| puts "  #{l}" }
 $behavior_checks << { "name" => "road-multiprocess", "status" => "pass", "detail" => "CRuby + native exact-once" }
 
+busy_out, = run_cmd(["ruby", "-Ilib", "test/checks/sqlite_busy.rb"],
+                    env: check_env, label: "SQLite busy writer 300 broadcasts (CRuby + native)", stage: "behavior", options: options)
+busy_out.each_line { |l| puts "  #{l}" }
+$behavior_checks << { "name" => "sqlite-busy-writer", "status" => "pass", "detail" => "300 broadcasts, 0 refused, exact-once CRuby + native" }
+
 puma_ok = system("which puma >/dev/null 2>&1")
 if puma_ok
   puma_out, = run_cmd(["ruby", "-Ilib", "test/checks/puma.rb"],
