@@ -1,0 +1,57 @@
+# Public signatures of SpinCast.
+
+module SpinCast
+  VERSION: String
+  TABLE: Symbol
+  DEFAULT_INTERVAL: Float
+  DEFAULT_BATCH_SIZE: Integer
+  DEFAULT_GAP_WINDOW: Float
+  DEFAULT_RETAIN: Float
+  DEFAULT_PRUNE_EVERY: Float
+  MAX_GAPS: Integer
+  MAX_BATCHES_PER_POLL: Integer
+
+  def self.init_count: () -> Integer
+
+  def self.install: (untyped db) -> nil
+
+  def self.validate!: (untyped channel, untyped message, ?event: untyped, ?id: untyped) -> nil
+
+  def self.broadcast: (untyped db, String channel, String message, ?event: String?, ?id: String?) -> Integer
+
+  def self.prune: (untyped db, ?older_than: (Integer | Float), ?now_ms: Integer?) -> Integer
+
+  def self.listen: (
+    untyped server,
+    ?interval: (Integer | Float),
+    ?batch_size: Integer,
+    ?gap_window: (Integer | Float),
+    ?retain: (Integer | Float),
+    ?prune_every: (Integer | Float)
+  ) { () -> untyped } -> untyped
+
+  class Gap
+    attr_reader from_id: Integer
+    attr_reader to_id: Integer
+    attr_reader expires_at: Float
+
+    def initialize: (Integer from_id, Integer to_id, Float expires_at) -> void
+  end
+
+  class Listener
+    attr_reader high_water: Integer
+    attr_reader skipped: Integer
+
+    def initialize: (
+      untyped db,
+      ?batch_size: Integer,
+      ?gap_window: (Integer | Float),
+      ?retain: (Integer | Float),
+      ?prune_every: (Integer | Float)
+    ) ?{ (String, String, String?, String?) -> untyped } -> void
+
+    def gap_count: () -> Integer
+
+    def poll: () -> Integer
+  end
+end

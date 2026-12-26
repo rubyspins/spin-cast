@@ -1,0 +1,95 @@
+# bin/verify on CRuby and native. Spinel is the revision that the Road release in spin.toml
+# pins: Road apps are built with it, and other revisions can miscompile Road.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SPINEL_REV: 7783a8c658624987a17529aa9d43abe7e44e7f15 # Road 0.13.0
+
+jobs:
+  verify-linux:
+    name: Verify (ubuntu-24.04 + PostgreSQL)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: spin_cast_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      LANG: en_US.UTF-8
+      SPINEL_ROOT: ${{ github.workspace }}/.spinel
+      SPIN_CAST_PG_URL: postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - name: Install native dev headers
+        run: sudo apt-get update && sudo apt-get install -y libsqlite3-dev libpq-dev
+      - id: spinel-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SPINEL_ROOT }}
+          key: spinel-ubuntu-24.04-${{ env.SPINEL_REV }}
+      - name: Build Spinel if not cached
+        if: steps.spinel-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --filter=blob:none https://github.com/rubyspins/spinel.git "$SPINEL_ROOT"
+          git -C "$SPINEL_ROOT" checkout --detach "$SPINEL_REV"
+          make -C "$SPINEL_ROOT" deps
+          make -C "$SPINEL_ROOT" -j4
+      - name: Install dependencies
+        run: |
+          gem install --no-document rbs puma pg
+          bundle install
+      - run: ./bin/verify --index
+
+  verify-macos:
+    name: Verify (macos-15)
+    runs-on: macos-15
+    env:
+      LANG: en_US.UTF-8
+      SPINEL_ROOT: ${{ github.workspace }}/.spinel
+    steps:
+      - uses: actions/checkout@v6
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.4"
+      - id: spinel-cache
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.SPINEL_ROOT }}
+          key: spinel-macos-15-${{ env.SPINEL_REV }}
+      - name: Build Spinel if not cached
+        if: steps.spinel-cache.outputs.cache-hit != 'true'
+        run: |
+          git clone --filter=blob:none https://github.com/rubyspins/spinel.git "$SPINEL_ROOT"
+          git -C "$SPINEL_ROOT" checkout --detach "$SPINEL_REV"
+          make -C "$SPINEL_ROOT" deps
+          make -C "$SPINEL_ROOT" -j4
+      - name: Install dependencies
+        run: |
+          gem install --no-document rbs puma
+          bundle install
+      - run: ./bin/verify --index

@@ -1,0 +1,21 @@
+install=ok
+replay_count=0
+basic_poll=2
+basic_delivered=news|||hello,news|created|42|item-1
+after_rollback=0 delivered=0
+after_commit=1 delivered=news|||committed
+refused=empty_channel,nl_channel,nl_event,nul_id,too_big
+after_refused=0
+large_poll=1
+large_match=true bytes=60000
+poison_poll=1 skipped=2 delivered=news|||after-poison
+ooo_poll1=1 gaps=1 delivered=ooo|||second
+ooo_poll2=0 gaps=1
+ooo_poll3=1 gaps=0 delivered=ooo|||first
+ooo_poll4=0 gaps=0
+rb_gap_open=1
+rb_gap_expired=0
+restarted_initial=0
+restarted_new=1 delivered=news:fresh-after-restart
+pruned=2 remaining_old=0
+auto_pruned_remaining=0
