@@ -8,7 +8,7 @@ module SpinCast
   DEFAULT_GAP_WINDOW: Float
   DEFAULT_RETAIN: Float
   DEFAULT_PRUNE_EVERY: Float
-  MAX_GAPS: Integer
+  MAX_MISSING: Integer
   MAX_BATCHES_PER_POLL: Integer
 
   def self.init_count: () -> Integer
@@ -29,14 +29,6 @@ module SpinCast
     ?retain: (Integer | Float),
     ?prune_every: (Integer | Float)
   ) { () -> untyped } -> untyped
-
-  class Gap
-    attr_reader from_id: Integer
-    attr_reader to_id: Integer
-    attr_reader expires_at: Float
-
-    def initialize: (Integer from_id, Integer to_id, Float expires_at) -> void
-  end
 
   class Listener
     attr_reader high_water: Integer

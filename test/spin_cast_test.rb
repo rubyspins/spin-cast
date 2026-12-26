@@ -131,6 +131,43 @@ sleep 0.25
 listener.poll
 puts "rb_gap_expired=#{listener.gap_count}"
 
+# An error after a late row went out must not send that row again
+top = db[SpinCast::TABLE].max(:id).to_i
+once = []
+broken = false
+careful = SpinCast::Listener.new(db, retain: 0, prune_every: 0) do |_ch, msg, _ev, _id|
+  once << msg
+  if msg == "late-1" && !broken
+    broken = true
+    db.drop_table(SpinCast::TABLE)
+  end
+end
+[2, 4].each { |n| db[SpinCast::TABLE].insert(id: top + n, channel: "ooo", message: "on-time-#{n}", event: nil, event_id: nil, created_ms: now_ms) }
+careful.poll
+[1, 3].each { |n| db[SpinCast::TABLE].insert(id: top + n, channel: "ooo", message: "late-#{n}", event: nil, event_id: nil, created_ms: now_ms) }
+begin
+  careful.poll
+rescue Spinoff::Error
+  puts "poll_error=raised"
+end
+SpinCast.install(db)
+(1..4).each { |n| db[SpinCast::TABLE].insert(id: top + n, channel: "ooo", message: n.odd? ? "late-#{n}" : "on-time-#{n}", event: nil, event_id: nil, created_ms: now_ms) }
+careful.poll
+puts "after_error=#{once.sort.join(",")} gaps=#{careful.gap_count}"
+
+# A late transaction with more messages than one batch
+top = db[SpinCast::TABLE].max(:id).to_i
+many = []
+batched = SpinCast::Listener.new(db, batch_size: 10, retain: 0, prune_every: 0) { |_ch, msg, _ev, _id| many << msg }
+db[SpinCast::TABLE].insert(id: top + 41, channel: "ooo", message: "last", event: nil, event_id: nil, created_ms: now_ms)
+batched.poll
+db.transaction do
+  (1..40).each { |n| db[SpinCast::TABLE].insert(id: top + n, channel: "ooo", message: "m#{n}", event: nil, event_id: nil, created_ms: now_ms) }
+end
+puts "late_batch=#{batched.poll} unique=#{many.uniq.length} gaps=#{batched.gap_count}"
+listener.poll
+delivered.clear
+
 # 9. Restarted listener replays nothing and misses nothing new
 restarted_delivered = []
 restarted = SpinCast::Listener.new(reader, retain: 0, prune_every: 0) do |ch, msg, _ev, _id|

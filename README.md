@@ -53,13 +53,15 @@ SpinCast.listen(server, interval: 0.05) { Spinoff.sqlite(DB_PATH) }
 server.run
 ```
 
-Under Puma (CRuby) — one listener thread per worker, with its own connection, stopped at shutdown:
+Under Puma (CRuby) with `workers 1` or more — one listener thread per worker, with its own connection, stopped at shutdown:
 
 ```ruby
 # config/puma.rb
 require "spin_cast/puma"
 SpinCast::Puma.configure(self, interval: 0.05) { Spinoff.postgres(ENV.fetch("DATABASE_URL")) }
 ```
+
+With `workers 0` Puma skips those hooks: call `SpinCast::Puma.start { ... }` when the app boots.
 
 With `spin-turbo` (0.2+):
 
@@ -87,8 +89,9 @@ Measured on macOS arm64 (Ruby 4.0.10, Spinel `7783a8c658`, Road 0.13.0, Spinoff 
 ## Guarantees and limits
 
 - **Exact-once per connected page.** The sender never calls `Road.broadcast` itself, and a `Road::Server` runs one listener for the whole server.
-- **PostgreSQL out-of-order commits.** Gaps in sequence IDs are tracked for `gap_window:` seconds (default 30 s) so a slow transaction that commits after a higher ID is never skipped and never delivered twice.
+- **PostgreSQL out-of-order commits.** The listener waits `gap_window:` seconds (default 30 s) for ids it passed over, up to 1,000 of them, so a slower transaction's message still arrives, once. One that commits later than that is missed.
 - **No replay.** A starting or restarting listener begins at the newest existing row. Use `refresh_on_reconnect: true` in `spin-turbo` to catch up after a disconnect.
+- **Errors.** When the database is down or has no table yet, the listener warns once and keeps trying.
 - **Size limit.** Messages are checked at send time against `Road::Broadcast::MAX` (64 KiB on Road 0.13). Invalid or oversized rows inserted directly into the table are logged and skipped without stopping later rows.
 - **Cleanup.** The listener prunes rows older than `retain:` seconds (default 300 s) every `prune_every:` seconds (default 30 s).
 - **SQLite is single-host.** Multiple servers require PostgreSQL.

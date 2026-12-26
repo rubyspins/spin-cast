@@ -55,6 +55,30 @@ end
 raise "expected database closed on stop" unless closed
 puts "PASS [puma-thread] start/stop leaves 0 threads and closes DB connection"
 
+# A database that cannot be opened yet, then has no table yet: the listener keeps trying on one connection
+late_path = File.join(ROOT, "build", "puma-late-#{Process.pid}.sqlite3")
+FileUtils.rm_f(Dir["#{late_path}*"])
+attempts = 0
+tl = SpinCast::Puma.start(interval: 0.01) do
+  attempts += 1
+  Spinoff.sqlite(attempts == 1 ? File.join(ROOT, "build", "no-such-folder", "x.sqlite3") : late_path)
+end
+sleep 0.2
+raise "expected the listener to keep trying" unless tl.alive?
+late_db = Spinoff.sqlite(late_path)
+heard = Queue.new
+Road::BROADCAST.subscribe("late", Class.new { define_method(:closed?) { false }; define_method(:deliver_broadcast) { |m, *_| heard << m; true } }.new)
+SpinCast.install(late_db)
+sleep 0.1
+SpinCast.broadcast(late_db, "late", "after-install")
+sleep 0.1
+tl.stop
+late_db.close
+raise "expected 2 connection attempts, got #{attempts}" unless attempts == 2
+raise "expected one message, got #{heard.size}" unless heard.size == 1 && heard.pop == "after-install"
+FileUtils.rm_f(Dir["#{late_path}*"])
+puts "PASS [puma-late-database] the listener waited for the database and its table on one connection"
+
 # Part 2: Real Puma cluster with 2 workers
 port = free_port
 rubylib = [File.join(ROOT, "lib"), ROAD_LIB, SPINOFF_LIB, ENV["RUBYLIB"]].compact.join(File::PATH_SEPARATOR)

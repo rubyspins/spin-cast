@@ -15,6 +15,9 @@ ooo_poll3=1 gaps=0 delivered=ooo|||first
 ooo_poll4=0 gaps=0
 rb_gap_open=1
 rb_gap_expired=0
+poll_error=raised
+after_error=late-1,late-3,on-time-2,on-time-4 gaps=0
+late_batch=40 unique=41 gaps=0
 restarted_initial=0
 restarted_new=1 delivered=news:fresh-after-restart
 pruned=2 remaining_old=0

@@ -34,6 +34,7 @@ module SpinCast
           return self if @thread&.alive?
 
           @stopping = false
+          @ready = Queue.new
           @thread = Thread.new { run_loop }
           @thread.name = "spin-cast-listener" if @thread.respond_to?(:name=)
         end
@@ -61,39 +62,43 @@ module SpinCast
 
       private
 
+      # start returns after the first attempt. A database that is down or has no table yet
+      # is tried again, so the worker gets its updates later instead of never.
       def run_loop
         db = nil
-        begin
-          db = @connect.call
-          listener = Listener.new(
-            db,
-            batch_size: @batch_size,
-            gap_window: @gap_window,
-            retain: @retain,
-            prune_every: @prune_every
-          )
-          @ready << :ok
-          loop do
-            break if stopping?
-
-            begin
-              listener.poll
-            rescue Spinoff::DatabaseBusy
-              nil
-            rescue StandardError => e
-              warn "spin-cast: listener thread poll failed: #{e.class}: #{e.message}"
-            end
-            wait_interval
-          end
-        rescue StandardError => e
-          @ready << e unless @ready.closed?
-          warn "spin-cast: listener thread failed: #{e.class}: #{e.message}"
-        ensure
+        listener = nil
+        failing = false
+        told = false
+        until stopping?
           begin
-            db&.close
-          rescue StandardError
+            db ||= @connect.call
+            listener ||= Listener.new(
+              db,
+              batch_size: @batch_size,
+              gap_window: @gap_window,
+              retain: @retain,
+              prune_every: @prune_every
+            )
+            listener.poll
+            failing = false
+          rescue Spinoff::DatabaseBusy
             nil
+          rescue Spinoff::Error => e
+            warn "spin-cast: poll failed, trying again: #{e.class}: #{e.message}" unless failing
+            failing = true
           end
+          @ready << :ok unless told
+          told = true
+          wait_interval
+        end
+      rescue StandardError => e
+        @ready << e
+        warn "spin-cast: listener thread failed: #{e.class}: #{e.message}"
+      ensure
+        begin
+          db&.close
+        rescue StandardError
+          nil
         end
       end
 
@@ -126,6 +131,8 @@ module SpinCast
     #
     #   require "spin_cast/puma"
     #   SpinCast::Puma.configure(self) { Spinoff.postgres(ENV.fetch("DATABASE_URL")) }
+    #
+    # Puma calls these hooks in cluster mode only. With `workers 0`, call SpinCast::Puma.start.
     def self.configure(puma_dsl, interval: DEFAULT_INTERVAL, batch_size: DEFAULT_BATCH_SIZE,
                        gap_window: DEFAULT_GAP_WINDOW, retain: DEFAULT_RETAIN,
                        prune_every: DEFAULT_PRUNE_EVERY, &connect)
