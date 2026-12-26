@@ -6,6 +6,7 @@
 // - Proves both tabs receive the new item live without reload, exactly once, with 0 CSP errors
 
 import { spawn, execFileSync } from "node:child_process";
+import crypto from "node:crypto";
 import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -142,7 +143,7 @@ const dbPath = path.join(os.tmpdir(), `spin-cast-turbo-${label}-${process.pid}-$
 const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "spin-cast-chrome-"));
 
 const server = spawn(serverCmd[0], serverCmd.slice(1), {
-  env: { ...process.env, BIND: "127.0.0.1", PORT: String(port), WORKERS: "2", DB_PATH: dbPath, POLL_INTERVAL: "0.05" },
+  env: { ...process.env, SESSION_SECRET: crypto.randomBytes(32).toString("hex"), BIND: "127.0.0.1", PORT: String(port), WORKERS: "2", DB_PATH: dbPath, POLL_INTERVAL: "0.05" },
   stdio: ["ignore", "pipe", "pipe"],
 });
 server.stderr.on("data", (d) => process.stderr.write(`[server] ${d}`));

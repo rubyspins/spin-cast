@@ -9,7 +9,7 @@ require "spinoff"
 require "spin_turbo"
 require "spin_cast"
 
-SECRET = ENV.fetch("SESSION_SECRET", "spin-cast-example-secret-32-bytes-minimum!")
+SECRET = ENV.fetch("SESSION_SECRET") # 32 bytes or more: openssl rand -hex 32
 DB_PATH = ENV.fetch("DB_PATH", "build/turbo_example.sqlite3")
 POLL_INTERVAL = ENV.fetch("POLL_INTERVAL", "0.05").to_f
 
