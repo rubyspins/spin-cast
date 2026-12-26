@@ -97,8 +97,8 @@ Measured on macOS arm64 (Ruby 4.0.10, Spinel `7783a8c658`, Road 0.13.0, Spinoff 
 ## Verify
 
 ```sh
-SPINEL_ROOT=~/.cache/spin-road/spinel/darwin-arm64-7783a8c658624987a17529aa9d43abe7e44e7f15 \
-  SPIN_CAST_PG_URL=postgres://postgres:postgres@127.0.0.1:55449/spin_cast_test \
+SPINEL_ROOT=/path/to/spinel \
+  SPIN_CAST_PG_URL=postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test \
   ./bin/verify
 ```
 
