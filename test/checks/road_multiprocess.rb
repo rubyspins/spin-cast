@@ -4,10 +4,11 @@
 # Road::Server (WORKERS=2), each message arriving exact-once (including a 60 KB UTF-8
 # message and an SSE event), on CRuby and as a compiled native Spinel binary.
 
-require "socket"
-require "timeout"
 require "fileutils"
 require "open3"
+require_relative "../support/ws_client"
+
+include WsTestClient
 
 ROOT = File.expand_path("../..", __dir__)
 ROAD_LIB = ENV.fetch("ROAD_LIB") { File.join(Gem::Specification.find_by_name("spin-road").full_gem_path, "lib") }
@@ -17,40 +18,6 @@ SPINEL_BIN = if ENV["SPINEL_ROOT"] && !ENV["SPINEL_ROOT"].empty?
              else
                "spinel"
              end
-
-def free_port
-  TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-end
-
-def connect(port)
-  Timeout.timeout(10) do
-    loop do
-      break TCPSocket.new("127.0.0.1", port)
-    rescue Errno::ECONNREFUSED
-      sleep 0.02
-    end
-  end
-end
-
-def upgrade_ws(sock, path)
-  sock.write("GET #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n" \
-             "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" \
-             "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
-  status = sock.gets
-  nil while (line = sock.gets) && line != "\r\n"
-  raise "no upgrade: #{status.inspect}" unless status&.start_with?("HTTP/1.1 101")
-end
-
-def read_text(sock)
-  head = sock.read(2)
-  raise "unexpected EOF on websocket" unless head && head.bytesize == 2
-
-  opcode, length = head.unpack("CC")
-  length = sock.read(2).unpack1("n") if length == 126
-  length = sock.read(8).unpack1("Q>") if length == 127
-  payload = sock.read(length)
-  opcode == 129 ? payload : read_text(sock)
-end
 
 def run_check(label, server_cmd, worker_cmd)
   db_path = File.join(ROOT, "build", "road-multi-#{label}-#{Process.pid}.sqlite3")

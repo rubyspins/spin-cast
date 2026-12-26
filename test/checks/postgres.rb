@@ -6,14 +6,15 @@
 # 3. Two separate Road servers sharing one PostgreSQL database both hear one message exact-once (CRuby AND native Spinel!)
 # 4. No PostgreSQL connections leaked after server shutdown or ThreadListener stop
 
-require "socket"
-require "timeout"
 require "open3"
 require "fileutils"
 require "spinoff"
 require "spinoff/postgres"
 require "spin_cast"
 require "spin_cast/puma"
+require_relative "../support/ws_client"
+
+include WsTestClient
 
 ROOT = File.expand_path("../..", __dir__)
 ROAD_LIB = ENV.fetch("ROAD_LIB") { File.join(Gem::Specification.find_by_name("spin-road").full_gem_path, "lib") }
@@ -23,41 +24,7 @@ SPINEL_BIN = if ENV["SPINEL_ROOT"] && !ENV["SPINEL_ROOT"].empty?
              else
                "spinel"
              end
-PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:55449/spin_cast_test")
-
-def free_port
-  TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-end
-
-def connect(port)
-  Timeout.timeout(10) do
-    loop do
-      break TCPSocket.new("127.0.0.1", port)
-    rescue Errno::ECONNREFUSED
-      sleep 0.02
-    end
-  end
-end
-
-def upgrade_ws(sock, path)
-  sock.write("GET #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n" \
-             "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" \
-             "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
-  status = sock.gets
-  nil while (line = sock.gets) && line != "\r\n"
-  raise "no upgrade: #{status.inspect}" unless status&.start_with?("HTTP/1.1 101")
-end
-
-def read_text(sock)
-  head = sock.read(2)
-  raise "unexpected EOF on websocket" unless head && head.bytesize == 2
-
-  opcode, length = head.unpack("CC")
-  length = sock.read(2).unpack1("n") if length == 126
-  length = sock.read(8).unpack1("Q>") if length == 127
-  payload = sock.read(length)
-  opcode == 129 ? payload : read_text(sock)
-end
+PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test")
 
 def pg_conn_count(db)
   db[:pg_stat_activity].where(datname: "spin_cast_test").count

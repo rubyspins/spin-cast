@@ -7,7 +7,7 @@ require "spinoff"
 require "spinoff/postgres"
 require "spin_cast"
 
-PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:55449/spin_cast_test")
+PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test")
 
 setup = Spinoff.postgres(PG_URL)
 SpinCast.install(setup)

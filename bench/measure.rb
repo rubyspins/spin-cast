@@ -9,19 +9,19 @@
 # 3. End-to-end delivery delay (median and p95, n=80 staggered messages, 50ms poll)
 #    on SQLite and PostgreSQL, CRuby and native Spinel.
 
-require "socket"
-require "timeout"
 require "fileutils"
 require "open3"
 require "spinoff"
 require "spinoff/postgres"
 require "spin_cast"
+require_relative "../test/support/ws_client"
+
+include WsTestClient
 
 ROOT = File.expand_path("..", __dir__)
-ROAD_LIB = ENV.fetch("ROAD_LIB", File.expand_path("../spin-road/lib", ROOT))
-SPINOFF_LIB = ENV.fetch("SPINOFF_LIB", File.expand_path("../gems/rubyspins/spinoff/lib", ROOT))
-SPINEL_ROOT = ENV.fetch("SPINEL_ROOT", File.expand_path("~/.cache/spin-road/spinel/darwin-arm64-7783a8c658624987a17529aa9d43abe7e44e7f15"))
-PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:55449/spin_cast_test")
+ROAD_LIB = ENV.fetch("ROAD_LIB") { File.join(Gem::Specification.find_by_name("spin-road").full_gem_path, "lib") }
+SPINOFF_LIB = ENV.fetch("SPINOFF_LIB") { File.join(Gem::Specification.find_by_name("spin-off").full_gem_path, "lib") }
+PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test")
 
 def pct(sorted, p)
   sorted[((sorted.length - 1) * p).ceil]
@@ -35,38 +35,6 @@ end
 def stats_ms(times_ms)
   s = times_ms.sort
   format("min=%.2fms median=%.2fms p95=%.2fms max=%.2fms", s.first, pct(s, 0.5), pct(s, 0.95), s.last)
-end
-
-def free_port
-  TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-end
-
-def connect(port)
-  Timeout.timeout(10) do
-    loop do
-      break TCPSocket.new("127.0.0.1", port)
-    rescue Errno::ECONNREFUSED
-      sleep 0.02
-    end
-  end
-end
-
-def upgrade_ws(sock, path)
-  sock.write("GET #{path} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\n" \
-             "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" \
-             "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n")
-  status = sock.gets
-  nil while (line = sock.gets) && line != "\r\n"
-  raise "no upgrade: #{status.inspect}" unless status&.start_with?("HTTP/1.1 101")
-end
-
-def read_text(sock)
-  head = sock.read(2)
-  opcode, length = head.unpack("CC")
-  length = sock.read(2).unpack1("n") if length == 126
-  length = sock.read(8).unpack1("Q>") if length == 127
-  payload = sock.read(length)
-  opcode == 129 ? payload : read_text(sock)
 end
 
 FileUtils.mkdir_p(File.join(ROOT, "build"))
