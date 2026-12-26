@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Document opening SQLite with `journal_mode: "wal", busy_timeout: 5000` (including the listener) and how to handle `Spinoff::DatabaseBusy` in after-commit hooks (`spin-turbo`).
+- Update `examples/`, test harnesses, and `bench/measure.rb` to open SQLite in WAL mode with `busy_timeout: 5000`, and add `test/checks/sqlite_busy.rb` verifying 300 broadcasts with zero refusals under a competing writer on CRuby and natively.
+
 ## 0.1.0
 
 - Initial release: cross-process broadcasts over SQLite and PostgreSQL via Spinoff and `Road.broadcast`.
