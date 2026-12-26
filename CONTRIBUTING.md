@@ -1,6 +1,6 @@
 # Contributing
 
-Run verification with Road's pinned Spinel revision (`7783a8c658`):
+Run verification with the Spinel revision that Road pins (`road` in `.spinel-version`):
 
 ```sh
 SPINEL_ROOT=/path/to/spinel ./bin/verify
