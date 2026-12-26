@@ -88,7 +88,7 @@ Measured on macOS arm64 (Ruby 4.0.10, Spinel `7783a8c658`, Road 0.13.0, Spinoff 
 | One broadcast, inside existing tx (median / p95) | 9 µs / 12 µs | 0.70 ms / 9.60 ms |
 | One broadcast, SQLite with saturated writer | 33 µs / 83 µs* | — |
 
-\* Under a separate process saturating SQLite in WAL mode with `busy_timeout: 5000`, 0 of 300 broadcasts raised `Spinoff::DatabaseBusy` (tail max 1.70 s; with `write_lock: :file`, 0 of 300 refused with median 75 µs, p95 1.01 ms, max 4.68 ms). Without `busy_timeout`, Spinoff defaults to `0` and heavy concurrent writes will refuse inserts immediately.
+\* Under a separate process saturating SQLite in WAL mode with `busy_timeout: 5000`, 0 of 300 broadcasts raised `Spinoff::DatabaseBusy` on macOS (tail max 1.70 s), though a tight native writer loop can still starve SQLite's polling busy timeout on a slower host. Adding `write_lock: :file` (and `synchronous: "normal"`) serializes writers fairly across processes: 0 of 300 refused with median 75 µs, p95 1.01 ms, max 4.68 ms. Without `busy_timeout`, Spinoff defaults to `0` and heavy concurrent writes refuse inserts immediately.
 
 ## Guarantees and limits
 

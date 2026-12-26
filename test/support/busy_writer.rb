@@ -3,7 +3,7 @@
 require "spinoff"
 
 db_path = ENV.fetch("DB_PATH")
-db = Spinoff.sqlite(db_path, journal_mode: "wal", busy_timeout: 5000)
+db = Spinoff.sqlite(db_path, journal_mode: "wal", synchronous: "normal", busy_timeout: 5000, write_lock: :file)
 db.create_table?(:busy_work) do |t|
   t.primary_key :id
   t.text :payload, null: false

@@ -6,7 +6,7 @@ require "spin_cast"
 db_path = ENV.fetch("DB_PATH")
 count = ENV.fetch("COUNT", "300").to_i
 
-db = Spinoff.sqlite(db_path, journal_mode: "wal", busy_timeout: 5000)
+db = Spinoff.sqlite(db_path, journal_mode: "wal", synchronous: "normal", busy_timeout: 5000, write_lock: :file)
 SpinCast.install(db)
 
 sent = 0
