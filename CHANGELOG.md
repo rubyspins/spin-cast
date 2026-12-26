@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0
 
 - Initial release: cross-process broadcasts over SQLite and PostgreSQL via Spinoff and `Road.broadcast`.
 - `SpinCast.install`, `SpinCast.broadcast`, `SpinCast.prune`, `SpinCast.listen` (for `Road::Server#every`), `SpinCast::Listener`, and `SpinCast::Puma` (CRuby per-worker thread listener).
