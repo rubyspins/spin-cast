@@ -11,7 +11,7 @@ require "spin_cast"
 DB_PATH = ENV.fetch("DB_PATH", "build/turbo_example.sqlite3")
 TITLE = ENV.fetch("ITEM_TITLE", "Added by job worker #{Process.pid}")
 
-db = Spinoff.sqlite(DB_PATH)
+db = Spinoff.sqlite(DB_PATH, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(db)
 db.create_table?(:items) do |t|
   t.primary_key :id

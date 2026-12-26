@@ -30,7 +30,7 @@ db_path = File.join(ROOT, "build", "puma-test-#{Process.pid}.sqlite3")
 FileUtils.mkdir_p(File.dirname(db_path))
 FileUtils.rm_f([db_path, "#{db_path}-wal", "#{db_path}-shm"])
 
-boot_db = Spinoff.sqlite(db_path)
+boot_db = Spinoff.sqlite(db_path, journal_mode: "wal", busy_timeout: 5000)
 SpinCast.install(boot_db)
 boot_db.close
 
