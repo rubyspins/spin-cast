@@ -23,9 +23,7 @@ ROAD_LIB = ENV.fetch("ROAD_LIB") { File.join(Gem::Specification.find_by_name("sp
 SPINOFF_LIB = ENV.fetch("SPINOFF_LIB") { File.join(Gem::Specification.find_by_name("spin-off").full_gem_path, "lib") }
 PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test")
 
-def pct(sorted, p)
-  sorted[((sorted.length - 1) * p).ceil]
-end
+def pct(sorted, p) = sorted[((sorted.length - 1) * p).ceil]
 
 def stats_us(times_ns)
   s = times_ns.map { |ns| ns / 1_000.0 }.sort
@@ -55,7 +53,7 @@ pg[SpinCast::TABLE].delete
 puts "=== 1. Idle listener.poll cost (50 ms default interval = 20 queries/sec) ==="
 [
   ["SQLite", sq, 5_000],
-  ["PostgreSQL", pg, 1_000],
+  ["PostgreSQL", pg, 1_000]
 ].each do |name, db, iters|
   listener = SpinCast::Listener.new(db, retain: 0, prune_every: 0) { |*| nil }
   100.times { listener.poll }
@@ -172,7 +170,7 @@ puts "\n=== 3. End-to-end delivery delay (50 ms poll, n=80 staggered messages) =
 def measure_e2e(label:, server_cmd:, server_env:, channel:, count: 80, &send_one)
   port = free_port
   pid = Process.spawn(server_env.merge("BIND" => "127.0.0.1", "PORT" => port.to_s, "POLL_INTERVAL" => "0.05"),
-                      *server_cmd, out: File::NULL, err: $stderr)
+    *server_cmd, out: File::NULL, err: $stderr)
   sock = nil
   begin
     Timeout.timeout(30) do
@@ -194,16 +192,28 @@ def measure_e2e(label:, server_cmd:, server_env:, channel:, count: 80, &send_one
       count.times do |i|
         sleep((17 + ((i * 11) % 29)) / 1000.0) if i > 0
         sent_ns = Process.clock_gettime(Process::CLOCK_REALTIME, :nanosecond)
-        send_one.call(channel, "seq=#{i} sent_ns=#{sent_ns}")
+        yield(channel, "seq=#{i} sent_ns=#{sent_ns}")
       end
 
       reader_thread.join
       puts format("  %-24s: %s", label, stats_ms(delays))
     end
   ensure
-    sock&.close rescue nil
-    Process.kill("TERM", pid) rescue nil
-    Process.wait(pid) rescue nil
+    begin
+      sock&.close
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.kill("TERM", pid)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.wait(pid)
+    rescue StandardError
+      nil
+    end
   end
 end
 

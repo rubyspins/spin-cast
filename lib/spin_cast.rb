@@ -38,17 +38,13 @@ module SpinCast
   # Validates channel, message, event, id and wire size against Road::Broadcast::MAX.
   # Raises ArgumentError when invalid or too large.
   def self.validate!(channel, message, event: nil, id: nil)
-    unless channel.is_a?(String) && !channel.empty?
-      raise ArgumentError, "broadcast channel must be a non-empty String"
-    end
+    raise ArgumentError, "broadcast channel must be a non-empty String" unless channel.is_a?(String) && !channel.empty?
     raise ArgumentError, "broadcast channel must not contain a newline" if channel.include?("\n")
     raise ArgumentError, "broadcast message must be a String" unless message.is_a?(String)
 
     event_str = event.nil? ? nil : event.to_s
     id_str = id.nil? ? nil : id.to_s
-    if event_str && (event_str.include?("\r") || event_str.include?("\n"))
-      raise ArgumentError, "broadcast event must not contain CR or LF"
-    end
+    raise ArgumentError, "broadcast event must not contain CR or LF" if event_str && (event_str.include?("\r") || event_str.include?("\n"))
     if id_str && (id_str.include?("\r") || id_str.include?("\n") || id_str.include?("\0"))
       raise ArgumentError, "broadcast id must not contain CR, LF or NUL"
     end
@@ -68,13 +64,13 @@ module SpinCast
   # caller's changes and sends nothing on rollback. Refuses invalid or oversized
   # messages before writing. Returns the inserted row id.
   def self.broadcast(db, channel, message, event: nil, id: nil)
-    validate!(channel, message, event: event, id: id)
+    validate!(channel, message, event:, id:)
     event_str = event.nil? ? nil : event.to_s
     id_str = id.nil? ? nil : id.to_s
     now_ms = (Process.clock_gettime(Process::CLOCK_REALTIME) * 1000).to_i
     db[TABLE].insert(
-      channel: channel,
-      message: message,
+      channel:,
+      message:,
       event: event_str,
       event_id: id_str,
       created_ms: now_ms
@@ -104,27 +100,23 @@ module SpinCast
     rt = retain.to_f
     pe = prune_every.to_f
     server.every(interval.to_f) do
-      begin
-        if db.nil?
-          db = connect.call
-          at_exit do
-            begin
-              db&.close
-            rescue StandardError
-              nil
-            end
-          end
+      if db.nil?
+        db = yield
+        at_exit do
+          db&.close
+        rescue StandardError
+          nil
         end
-        # Kept across failures: a missing table must not open a connection per poll.
-        listener ||= Listener.new(db, batch_size: bs, gap_window: gw, retain: rt, prune_every: pe)
-        listener.poll
-        failing = false
-      rescue Spinoff::DatabaseBusy
-        nil
-      rescue Spinoff::Error => e
-        warn "spin-cast: poll failed, trying again: #{e.class}: #{e.message}" unless failing
-        failing = true
       end
+      # Kept across failures: a missing table must not open a connection per poll.
+      listener ||= Listener.new(db, batch_size: bs, gap_window: gw, retain: rt, prune_every: pe)
+      listener.poll
+      failing = false
+    rescue Spinoff::DatabaseBusy
+      nil
+    rescue Spinoff::Error => e
+      warn "spin-cast: poll failed, trying again: #{e.class}: #{e.message}" unless failing
+      failing = true
     end
     server
   end
@@ -215,7 +207,7 @@ module SpinCast
       message = row["message"]
       event = row["event"]
       event_id = row["event_id"]
-      SpinCast.validate!(channel, message, event: event, id: event_id)
+      SpinCast.validate!(channel, message, event:, id: event_id)
       ch = channel.to_s
       msg = message.to_s
       ev = event.nil? ? nil : event.to_s

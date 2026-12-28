@@ -1,0 +1,14 @@
+# What reek found when spin-lint was added. Written by spin-lint --todo: fix and remove, don't add.
+detectors:
+  LongParameterList:
+    exclude:
+    - SpinCast#self.listen
+    - SpinCast::Puma#self.configure
+  ManualDispatch:
+    exclude:
+    - SpinCast::Puma#self.configure
+    - SpinCast::Puma::ThreadListener#start
+  TooManyInstanceVariables:
+    exclude:
+    - SpinCast::Listener
+    - SpinCast::Puma::ThreadListener

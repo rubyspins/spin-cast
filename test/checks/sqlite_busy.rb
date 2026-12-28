@@ -33,7 +33,7 @@ def run_check(label, server_cmd, writer_cmd, sender_cmd)
       "PORT" => port.to_s,
       "WORKERS" => "1",
       "DB_PATH" => db_path,
-      "POLL_INTERVAL" => "0.02",
+      "POLL_INTERVAL" => "0.02"
     },
     *server_cmd,
     out: File::NULL,
@@ -85,17 +85,41 @@ def run_check(label, server_cmd, writer_cmd, sender_cmd)
       raise "#{label}: busy writer made no commits (#{writer_summary.inspect})" unless commits > 0
 
       puts format("PASS [%s] %d broadcasts, 0 refused, all delivered once in %.2fs (%s)",
-                  label, COUNT, elapsed, writer_summary)
+        label, COUNT, elapsed, writer_summary)
     end
   ensure
-    sock&.close rescue nil
-    if writer_pid
-      Process.kill("TERM", writer_pid) rescue nil
-      Process.wait(writer_pid) rescue nil
+    begin
+      sock&.close
+    rescue StandardError
+      nil
     end
-    wr_out_r&.close rescue nil
-    Process.kill("TERM", server_pid) rescue nil
-    Process.wait(server_pid) rescue nil
+    if writer_pid
+      begin
+        Process.kill("TERM", writer_pid)
+      rescue StandardError
+        nil
+      end
+      begin
+        Process.wait(writer_pid)
+      rescue StandardError
+        nil
+      end
+    end
+    begin
+      wr_out_r&.close
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.kill("TERM", server_pid)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.wait(server_pid)
+    rescue StandardError
+      nil
+    end
     FileUtils.rm_f([db_path, "#{db_path}-wal", "#{db_path}-shm"])
   end
 end
@@ -113,7 +137,7 @@ sender_bin = File.join(ROOT, "build/busy_sender_native")
 
 targets = [
   ["busy_writer", [SPINEL_BIN, "--strict-require", "-I", SPINOFF_LIB, File.join(ROOT, "test/support/busy_writer.rb"), "-o", writer_bin]],
-  ["busy_sender", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/busy_sender.rb"), "-o", sender_bin]],
+  ["busy_sender", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/busy_sender.rb"), "-o", sender_bin]]
 ]
 unless File.executable?(server_bin)
   targets.unshift(["road_server", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/road_server.rb"), "-o", server_bin]])

@@ -24,7 +24,7 @@ item_id = nil
 db.transaction do
   item_id = db[:items].insert(title: TITLE)
   html = %(<li id="item_#{item_id}">#{Road.h(TITLE)}</li>)
-  SpinTurbo.broadcast_append("items", target: "items", html: html)
+  SpinTurbo.broadcast_append("items", target: "items", html:)
 end
 
 puts "worker_pid=#{Process.pid} item_id=#{item_id}"
