@@ -16,6 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    uses: rubyspins/.github/.github/workflows/lint.yml@main
+
   verify-linux:
     name: Verify (ubuntu-24.04 + PostgreSQL)
     runs-on: ubuntu-24.04
