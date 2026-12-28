@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Verifies that with WAL and busy_timeout: 5000, a separate busy writer hammering
 # SQLite causes zero Spinoff::DatabaseBusy refusals across 300 broadcasts and every
 # broadcast is delivered once, on CRuby and as a compiled native Spinel binary.

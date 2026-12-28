@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Verifies:
 # 1. Puma with 2 workers: a POST on worker B reaches a WebSocket on worker A, exact-once.
 #    Prints both process ids.

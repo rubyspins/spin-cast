@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Verifies that a separate worker process reaches sockets on BOTH workers of a
 # Road::Server (WORKERS=2), each message arriving exact-once (including a 60 KB UTF-8
 # message and an SSE event), on CRuby and as a compiled native Spinel binary.

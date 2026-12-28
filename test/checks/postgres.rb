@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Comprehensive PostgreSQL verification:
 # 1. Real multi-connection out-of-order commits (2-way, 3-way, rolled-back gap + 150-row burst)
 # 2. Rollback sends nothing, 60 KB UTF-8 arrives whole, bad row skipped, restart replays nothing, prune deletes old rows
