@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Benchmarks SpinCast on SQLite and PostgreSQL:
 # 1. Idle listener.poll cost (us/poll, queries/sec, ms/sec at 50ms default interval)
 # 2. Cost of one SpinCast.broadcast:

@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "spinoff"
 
 db_path = ENV.fetch("DB_PATH")

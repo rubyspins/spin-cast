@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Proves that PostgreSQL transactions acquiring sequential ids and committing out of order
 # both arrive on the listener (naive `id > last_seen` loses the lower id forever).
 
