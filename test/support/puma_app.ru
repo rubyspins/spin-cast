@@ -8,7 +8,7 @@ require "spin_cast"
 
 DB_PATH = ENV.fetch("DB_PATH")
 STORE = Spinoff::Connections.new(DB_PATH) do |path, write_lock|
-  Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 5000, write_lock: write_lock)
+  Spinoff.sqlite(path, journal_mode: "wal", busy_timeout: 5000, write_lock:)
 end
 
 class PumaSocket

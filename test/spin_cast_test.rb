@@ -181,7 +181,7 @@ puts "restarted_new=#{restarted.poll} delivered=#{restarted_delivered.join(",")}
 old_ms = now_ms - 600_000 # 10 minutes ago
 db[SpinCast::TABLE].insert(channel: "old", message: "stale-1", event: nil, event_id: nil, created_ms: old_ms)
 db[SpinCast::TABLE].insert(channel: "old", message: "stale-2", event: nil, event_id: nil, created_ms: old_ms)
-pruned = SpinCast.prune(db, older_than: 300, now_ms: now_ms)
+pruned = SpinCast.prune(db, older_than: 300, now_ms:)
 remaining_old = db[SpinCast::TABLE].where(channel: "old").count
 puts "pruned=#{pruned} remaining_old=#{remaining_old}"
 

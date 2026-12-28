@@ -46,6 +46,7 @@ raise "expected 1 additional thread" unless Thread.list.count(&:alive?) == threa
 tl.stop
 raise "expected listener thread stopped" if tl.alive?
 raise "expected thread count back to #{threads_before}, got #{Thread.list.count(&:alive?)}" unless Thread.list.count(&:alive?) == threads_before
+
 closed = false
 begin
   opened_db.data_version
@@ -53,6 +54,7 @@ rescue StandardError
   closed = true
 end
 raise "expected database closed on stop" unless closed
+
 puts "PASS [puma-thread] start/stop leaves 0 threads and closes DB connection"
 
 # A database that cannot be opened yet, then has no table yet: the listener keeps trying on one connection
@@ -65,9 +67,16 @@ tl = SpinCast::Puma.start(interval: 0.01) do
 end
 sleep 0.2
 raise "expected the listener to keep trying" unless tl.alive?
+
 late_db = Spinoff.sqlite(late_path)
 heard = Queue.new
-Road::BROADCAST.subscribe("late", Class.new { define_method(:closed?) { false }; define_method(:deliver_broadcast) { |m, *_| heard << m; true } }.new)
+Road::BROADCAST.subscribe("late", Class.new do
+  define_method(:closed?) { false }
+  define_method(:deliver_broadcast) do |m, *_|
+    heard << m
+    true
+  end
+end.new)
 SpinCast.install(late_db)
 sleep 0.1
 SpinCast.broadcast(late_db, "late", "after-install")
@@ -76,6 +85,7 @@ tl.stop
 late_db.close
 raise "expected 2 connection attempts, got #{attempts}" unless attempts == 2
 raise "expected one message, got #{heard.size}" unless heard.size == 1 && heard.pop == "after-install"
+
 FileUtils.rm_f(Dir["#{late_path}*"])
 puts "PASS [puma-late-database] the listener waited for the database and its table on one connection"
 
@@ -88,7 +98,7 @@ puma_pid = Process.spawn(
     "DB_PATH" => db_path,
     "RUBYLIB" => rubylib,
     "BUNDLE_GEMFILE" => nil,
-    "RUBYOPT" => nil,
+    "RUBYOPT" => nil
   },
   "puma",
   "-C", File.join(ROOT, "test/support/puma_config.rb"),
@@ -107,6 +117,7 @@ begin
       resp = s.read
       s.close
       break if resp.include?("200 OK")
+
       sleep 0.05
     end
 
@@ -125,9 +136,8 @@ begin
       received = []
       labels.length.times { received << read_text(ws_sock) }
       # Verify exact-once for every label in this round
-      unless received.sort == labels.sort
-        raise "Puma delivery mismatch: expected #{labels.sort.inspect}, got #{received.sort.inspect}"
-      end
+      raise "Puma delivery mismatch: expected #{labels.sort.inspect}, got #{received.sort.inspect}" unless received.sort == labels.sort
+
       if hit
         sent_label, post_pid = hit
         break
@@ -143,8 +153,20 @@ begin
     puts "PASS [puma-2-workers] POST on worker pid=#{post_pid} reached WebSocket on worker pid=#{ws_pid} exact-once (#{sent_label})"
   end
 ensure
-  ws_sock&.close rescue nil
-  Process.kill("TERM", puma_pid) rescue nil
-  Process.wait(puma_pid) rescue nil
+  begin
+    ws_sock&.close
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.kill("TERM", puma_pid)
+  rescue StandardError
+    nil
+  end
+  begin
+    Process.wait(puma_pid)
+  rescue StandardError
+    nil
+  end
   FileUtils.rm_f([db_path, "#{db_path}-wal", "#{db_path}-shm"])
 end

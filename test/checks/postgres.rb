@@ -26,9 +26,7 @@ SPINEL_BIN = if ENV["SPINEL_ROOT"] && !ENV["SPINEL_ROOT"].empty?
              end
 PG_URL = ENV.fetch("SPIN_CAST_PG_URL", "postgres://postgres:postgres@127.0.0.1:5432/spin_cast_test")
 
-def pg_conn_count(db)
-  db[:pg_stat_activity].where(datname: "spin_cast_test").count
-end
+def pg_conn_count(db) = db[:pg_stat_activity].where(datname: "spin_cast_test").count
 
 setup = Spinoff.postgres(PG_URL)
 SpinCast.install(setup)
@@ -46,15 +44,33 @@ listener = SpinCast::Listener.new(reader, batch_size: 50, gap_window: 5.0, retai
   received << "#{ch}:#{msg}"
 end
 
-q1_in = Queue.new; q1_go = Queue.new
-q2_in = Queue.new; q2_go = Queue.new
-q3_in = Queue.new; q3_go = Queue.new
+q1_in = Queue.new
+q1_go = Queue.new
+q2_in = Queue.new
+q2_go = Queue.new
+q3_in = Queue.new
+q3_go = Queue.new
 
-t1 = Thread.new { tx1.transaction { q1_in << SpinCast.broadcast(tx1, "pg", "tx1-slow"); q1_go.pop } }
+t1 = Thread.new do
+  tx1.transaction do
+    q1_in << SpinCast.broadcast(tx1, "pg", "tx1-slow")
+    q1_go.pop
+  end
+end
 id1 = q1_in.pop
-t2 = Thread.new { tx2.transaction(rollback: true) { q2_in << SpinCast.broadcast(tx2, "pg", "tx2-rollback"); q2_go.pop } }
+t2 = Thread.new do
+  tx2.transaction(rollback: true) do
+    q2_in << SpinCast.broadcast(tx2, "pg", "tx2-rollback")
+    q2_go.pop
+  end
+end
 id2 = q2_in.pop
-t3 = Thread.new { tx3.transaction { q3_in << SpinCast.broadcast(tx3, "pg", "tx3-mid"); q3_go.pop } }
+t3 = Thread.new do
+  tx3.transaction do
+    q3_in << SpinCast.broadcast(tx3, "pg", "tx3-mid")
+    q3_go.pop
+  end
+end
 id3 = q3_in.pop
 
 # tx4 commits immediately (highest id)
@@ -65,20 +81,26 @@ listener.poll
 raise "expected tx4-fast, got #{received.inspect}" unless received == ["pg:tx4-fast"]
 
 # Roll back tx2 (burns id2 forever), commit tx3, AND send 120 more rows (> batch_size=50) while id1 is STILL open!
-q2_go << true; t2.join
-q3_go << true; t3.join
+q2_go << true
+t2.join
+q3_go << true
+t3.join
 120.times { |i| SpinCast.broadcast(setup, "burst", "b#{i}") }
 
 listener.poll
 raise "expected tx3-mid delivered" unless received.include?("pg:tx3-mid")
 raise "rollback leaked!" if received.include?("pg:tx2-rollback")
-raise "burst stalled behind open gap! got #{received.count { |m| m.start_with?("burst:") }}" unless received.count { |m| m.start_with?("burst:") } == 120
+unless received.count { |m| m.start_with?("burst:") } == 120
+  raise "burst stalled behind open gap! got #{received.count { |m| m.start_with?("burst:") }}"
+end
 
 # Now commit tx1 (lowest id)
-q1_go << true; t1.join
+q1_go << true
+t1.join
 listener.poll
 raise "tx1-slow lost!" unless received.include?("pg:tx1-slow")
 raise "duplicates detected!" unless received.length == received.uniq.length
+
 # Poll again: nothing duplicated
 before_len = received.length
 listener.poll
@@ -92,9 +114,11 @@ rb_tx.close
 SpinCast.broadcast(setup, "pg", "after-short-rb")
 exp_listener.poll
 raise "expected short rolled-back gap open, got #{exp_listener.gap_count}" unless exp_listener.gap_count == 1
+
 sleep 0.25
 exp_listener.poll
 raise "expected rolled-back gap expired, got #{exp_listener.gap_count}" unless exp_listener.gap_count == 0
+
 puts "PASS [pg-ooo] 3-way out-of-order + rollback + 120-row burst all exact-once, gap expired cleanly"
 
 # --- 2. 60 KB UTF-8, bad row, restart, prune on PostgreSQL ---
@@ -114,18 +138,23 @@ raise "expected 1 skipped on PG" unless listener.skipped == 1
 restarted_got = []
 restarted = SpinCast::Listener.new(reader, retain: 0, prune_every: 0) { |c, m, _, _| restarted_got << "#{c}:#{m}" }
 raise "restarted replayed old rows!" unless restarted.poll == 0
+
 SpinCast.broadcast(setup, "ok", "after-restart")
 restarted.poll
 raise "restarted missed new row!" unless restarted_got == ["ok:after-restart"]
 
 # Prune old rows
 setup[SpinCast::TABLE].insert(channel: "old", message: "stale", event: nil, event_id: nil, created_ms: now_ms - 600_000)
-pruned = SpinCast.prune(setup, older_than: 300, now_ms: now_ms)
+pruned = SpinCast.prune(setup, older_than: 300, now_ms:)
 raise "expected pruned >= 1" unless pruned >= 1
 raise "old row not pruned" unless setup[SpinCast::TABLE].where(channel: "old").count == 0
+
 puts "PASS [pg-core] 60 KB, poison row skip, restart, and prune verified on PostgreSQL"
 
-tx1.close; tx2.close; tx3.close; reader.close
+tx1.close
+tx2.close
+tx3.close
+reader.close
 
 # Verify ThreadListener on PostgreSQL closes its connection cleanly
 tl = SpinCast::Puma.start(interval: 0.05) { Spinoff.postgres(PG_URL) }
@@ -133,6 +162,7 @@ tl.stop
 sleep 0.1
 after_tl_conns = pg_conn_count(setup)
 raise "PG connection leak after ThreadListener#stop: baseline=#{baseline_conns} now=#{after_tl_conns}" unless after_tl_conns <= baseline_conns
+
 puts "PASS [pg-thread] ThreadListener closed its PG connection cleanly (conns=#{after_tl_conns})"
 
 # --- 3. Two separate Road servers sharing one PostgreSQL database ---
@@ -143,12 +173,18 @@ def run_two_servers(label, server_cmd, setup_db, baseline)
   env2 = { "BIND" => "127.0.0.1", "PORT" => p2.to_s, "WORKERS" => "1", "SPIN_CAST_PG_URL" => PG_URL, "POLL_INTERVAL" => "0.05" }
   pid1 = Process.spawn(env1, *server_cmd, out: File::NULL, err: $stderr)
   pid2 = Process.spawn(env2, *server_cmd, out: File::NULL, err: $stderr)
-  s1 = nil; s2 = nil
+  s1 = nil
+  s2 = nil
   begin
     Timeout.timeout(20) do
-      s1 = connect(p1); upgrade_ws(s1, "/ws"); srv1_pid = read_text(s1).sub("server:", "").to_i
-      s2 = connect(p2); upgrade_ws(s2, "/ws"); srv2_pid = read_text(s2).sub("server:", "").to_i
+      s1 = connect(p1)
+      upgrade_ws(s1, "/ws")
+      srv1_pid = read_text(s1).sub("server:", "").to_i
+      s2 = connect(p2)
+      upgrade_ws(s2, "/ws")
+      srv2_pid = read_text(s2).sub("server:", "").to_i
       raise "expected distinct server pids" if srv1_pid == srv2_pid
+
       sleep 0.12 # let both servers' listeners initialize
 
       # POST to server 1 -> both server 1 and server 2 hear it exact-once
@@ -166,18 +202,43 @@ def run_two_servers(label, server_cmd, setup_db, baseline)
         m2 = read_text(sock).b
         raise "#{label} server#{idx + 1} got #{m1.inspect}" unless m1 == "hello-two-servers"
         raise "#{label} server#{idx + 1} 60KB mismatch (#{m2.bytesize})" unless m2 == big.b
+
         extra = IO.select([sock], nil, nil, 0.2)
         raise "#{label} server#{idx + 1} got duplicate frame!" if extra
       end
       puts "PASS [pg-two-servers-#{label}] server1 pid=#{srv1_pid} & server2 pid=#{srv2_pid} both heard 1 small + 1 60KB broadcast exact-once"
     end
   ensure
-    s1&.close rescue nil
-    s2&.close rescue nil
-    Process.kill("TERM", pid1) rescue nil
-    Process.kill("TERM", pid2) rescue nil
-    Process.wait(pid1) rescue nil
-    Process.wait(pid2) rescue nil
+    begin
+      s1&.close
+    rescue StandardError
+      nil
+    end
+    begin
+      s2&.close
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.kill("TERM", pid1)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.kill("TERM", pid2)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.wait(pid1)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.wait(pid2)
+    rescue StandardError
+      nil
+    end
   end
   sleep 0.15
   conns_after = pg_conn_count(setup_db)

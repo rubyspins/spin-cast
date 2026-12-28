@@ -6,9 +6,7 @@ require "timeout"
 module WsTestClient
   module_function
 
-  def free_port
-    TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
-  end
+  def free_port = TCPServer.open("127.0.0.1", 0) { |s| s.addr[1] }
 
   def connect(port, timeout: 10)
     Timeout.timeout(timeout) do

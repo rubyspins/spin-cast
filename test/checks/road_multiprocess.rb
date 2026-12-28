@@ -31,7 +31,7 @@ def run_check(label, server_cmd, worker_cmd)
       "PORT" => port.to_s,
       "WORKERS" => "2",
       "DB_PATH" => db_path,
-      "POLL_INTERVAL" => "0.05",
+      "POLL_INTERVAL" => "0.05"
     },
     *server_cmd,
     out: File::NULL,
@@ -61,6 +61,7 @@ def run_check(label, server_cmd, worker_cmd)
       sse_sock.write("GET /events HTTP/1.1\r\nHost: 127.0.0.1\r\nAccept: text/event-stream\r\n\r\n")
       status = sse_sock.gets
       raise "SSE failed: #{status.inspect}" unless status&.start_with?("HTTP/1.1 200")
+
       nil while (line = sse_sock.gets) && line != "\r\n"
       # Wait for ready event chunk
       ready_buf = +""
@@ -72,20 +73,20 @@ def run_check(label, server_cmd, worker_cmd)
       # Run separate worker process
       w_out, w_err, w_st = Open3.capture3({ "DB_PATH" => db_path }, *worker_cmd)
       raise "worker failed: #{w_out}\n#{w_err}" unless w_st.success?
+
       worker_pid = w_out[/worker_pid=(\d+)/, 1].to_i
 
       expected = [
         "from-worker:#{worker_pid}:one",
         "from-worker:#{worker_pid}:two",
         "big:#{"雪x" * 15_000}".b,
-        "from-worker:#{worker_pid}:done",
+        "from-worker:#{worker_pid}:done"
       ]
 
       sockets.each_with_index do |sock, idx|
         got = expected.length.times.map { read_text(sock).b }
-        unless got == expected.map(&:b)
-          raise "#{label}: socket #{idx} mismatch (lengths #{got.map(&:bytesize)} vs #{expected.map(&:bytesize)})"
-        end
+        raise "#{label}: socket #{idx} mismatch (lengths #{got.map(&:bytesize)} vs #{expected.map(&:bytesize)})" unless got == expected.map(&:b)
+
         # Ensure no duplicate arrives during another 200ms
         extra = IO.select([sock], nil, nil, 0.2)
         raise "#{label}: socket #{idx} received unexpected extra frame!" if extra
@@ -101,10 +102,26 @@ def run_check(label, server_cmd, worker_cmd)
            "(4 WS msgs incl 60 KB + 1 SSE event, exact-once)"
     end
   ensure
-    sockets.each { |s| s.close rescue nil }
-    sse_sock&.close rescue nil
-    Process.kill("TERM", server_pid) rescue nil
-    Process.wait(server_pid) rescue nil
+    sockets.each do |s|
+      s.close
+    rescue StandardError
+      nil
+    end
+    begin
+      sse_sock&.close
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.kill("TERM", server_pid)
+    rescue StandardError
+      nil
+    end
+    begin
+      Process.wait(server_pid)
+    rescue StandardError
+      nil
+    end
     FileUtils.rm_f([db_path, "#{db_path}-wal", "#{db_path}-shm"])
   end
 end
@@ -120,7 +137,7 @@ worker_bin = File.join(ROOT, "build/road_worker_native")
 
 [
   ["road_server", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/road_server.rb"), "-o", server_bin]],
-  ["road_worker", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/road_worker.rb"), "-o", worker_bin]],
+  ["road_worker", [SPINEL_BIN, "--strict-require", "-I", File.join(ROOT, "lib"), "-I", ROAD_LIB, "-I", SPINOFF_LIB, File.join(ROOT, "test/support/road_worker.rb"), "-o", worker_bin]]
 ].each do |name, cmd|
   out, err, st = Open3.capture3(*cmd)
   raise "compile #{name} failed:\n#{out}\n#{err}" unless st.success?

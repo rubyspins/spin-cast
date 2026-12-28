@@ -23,7 +23,7 @@ boot_db.close
 
 class TurboItemsApp < Road
   sessions secret: SECRET
-  content_security_policy default_src: :self, style_src: [:self, :unsafe_inline], connect_src: [:self, "ws:", "wss:"]
+  content_security_policy default_src: :self, style_src: %i[self unsafe_inline], connect_src: [:self, "ws:", "wss:"]
   mount "/spin-turbo", SpinTurbo::Assets
 
   after do

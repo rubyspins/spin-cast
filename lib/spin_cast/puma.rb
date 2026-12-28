@@ -40,12 +40,11 @@ module SpinCast
         end
         err = @ready.pop
         raise err if err.is_a?(Exception)
+
         self
       end
 
-      def alive?
-        @mutex.synchronize { !@thread.nil? && @thread.alive? }
-      end
+      def alive? = @mutex.synchronize { !@thread.nil? && @thread.alive? }
 
       def stop(timeout: 5.0)
         thread = @mutex.synchronize do
@@ -102,9 +101,7 @@ module SpinCast
         end
       end
 
-      def stopping?
-        @mutex.synchronize { @stopping }
-      end
+      def stopping? = @mutex.synchronize { @stopping }
 
       def wait_interval
         @mutex.synchronize do
@@ -118,11 +115,11 @@ module SpinCast
                    gap_window: DEFAULT_GAP_WINDOW, retain: DEFAULT_RETAIN,
                    prune_every: DEFAULT_PRUNE_EVERY, &connect)
       ThreadListener.new(
-        interval: interval,
-        batch_size: batch_size,
-        gap_window: gap_window,
-        retain: retain,
-        prune_every: prune_every,
+        interval:,
+        batch_size:,
+        gap_window:,
+        retain:,
+        prune_every:,
         &connect
       ).start
     end
@@ -143,11 +140,11 @@ module SpinCast
       shutdown_hook = puma_dsl.respond_to?(:before_worker_shutdown) ? :before_worker_shutdown : :on_worker_shutdown
       puma_dsl.public_send(boot_hook) do
         listener = SpinCast::Puma.start(
-          interval: interval,
-          batch_size: batch_size,
-          gap_window: gap_window,
-          retain: retain,
-          prune_every: prune_every,
+          interval:,
+          batch_size:,
+          gap_window:,
+          retain:,
+          prune_every:,
           &connect
         )
       end
