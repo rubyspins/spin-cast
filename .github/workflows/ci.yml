@@ -58,6 +58,8 @@ jobs:
 
   verify-macos:
     name: Verify (macos-15)
+    # Pull requests skip macOS, where GitHub often has no free machine. It runs on main, and locally before a merge.
+    if: github.event_name != 'pull_request'
     runs-on: macos-15
     env:
       LANG: en_US.UTF-8
