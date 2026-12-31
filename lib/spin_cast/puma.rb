@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # CRuby / Puma helper: runs one SpinCast::Listener on a background thread per worker,
 # with its own database connection, stopped and closed cleanly at shutdown.
 # Kept out of lib/spin_cast.rb so native Road binaries never link a threaded runtime.
