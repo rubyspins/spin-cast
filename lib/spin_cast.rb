@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 require "spinoff"
 require "road/broadcast"
 require_relative "spin_cast/version"

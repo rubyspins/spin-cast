@@ -1,6 +1,6 @@
 [package]
 name = "spin-cast"
-version = "0.1.2"
+version = "0.1.3"
 
 [dependencies]
 spin-off = { git = "https://github.com/rubyspins/spinoff.git", ref = "v0.14.0" }
