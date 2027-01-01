@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Minimal Road + SpinTurbo + SpinCast app.
 # Run with a separate job worker (examples/turbo_worker.rb) sharing DB_PATH.
 
