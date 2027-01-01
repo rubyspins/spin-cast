@@ -1,5 +1,3 @@
-# frozen_string_literal: true
-
 # Separate job worker process that adds an item and broadcasts a Turbo Stream
 # through SpinCast inside the same database transaction.
 
